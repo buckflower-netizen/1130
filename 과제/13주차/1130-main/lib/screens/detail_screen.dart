@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../main.dart';
 import '../models/soundtrap_models.dart';
+import '../utils/formatters.dart';
 import '../widgets/record_photo.dart';
+import '../widgets/soundtrap_brand_logo.dart';
 
 /// Detail view for a [SoundRecord] with playback controls, memo, and comments.
 class DetailScreen extends StatefulWidget {
+  /// Creates a [DetailScreen] showing the record with [recordId] in [store].
   const DetailScreen({
     super.key,
     required this.store,
@@ -15,8 +17,13 @@ class DetailScreen extends StatefulWidget {
     this.placeRecords,
   });
 
+  /// Shared application store managing records, likes, and comments.
   final SoundTrapStore store;
+
+  /// Identifier of the initial [SoundRecord] to display.
   final String recordId;
+
+  /// Optional pre-filtered list of records for the current place.
   final List<SoundRecord>? placeRecords;
 
   @override
@@ -24,7 +31,7 @@ class DetailScreen extends StatefulWidget {
 }
 
 class _DetailScreenState extends State<DetailScreen> {
-  final TextEditingController _commentCtrl = TextEditingController();
+  final _commentController = TextEditingController();
   late String _currentId;
   bool _playing = true;
   double _posSec = 84;
@@ -35,44 +42,39 @@ class _DetailScreenState extends State<DetailScreen> {
     super.initState();
     _currentId = widget.recordId;
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted || !_playing) return;
+      if (!mounted || !_playing) {
+        return;
+      }
       final rec = _record();
-      if (rec == null) return;
+      if (rec == null) {
+        return;
+      }
       setState(() {
-        if (_posSec < rec.durationSeconds) {
-          _posSec += 1;
-        } else {
+        if (rec.durationSeconds <= 0 || _posSec >= rec.durationSeconds) {
           _posSec = 0;
+        } else {
+          _posSec += 1;
         }
       });
     });
   }
 
   SoundRecord? _record() {
-    final i = widget.store.records.indexWhere((r) => r.id == _currentId);
-    return i == -1 ? null : widget.store.records[i];
+    final index = widget.store.records.indexWhere((r) => r.id == _currentId);
+    return index == -1 ? null : widget.store.records[index];
   }
 
   @override
   void dispose() {
     _timer?.cancel();
-    _commentCtrl.dispose();
+    _commentController.dispose();
     super.dispose();
   }
 
-  String _formatTime(int s) {
-    final m = s ~/ 60;
-    final rem = (s % 60).toString().padLeft(2, '0');
-    return '$m:$rem';
-  }
-
-  String _formatLikes(int count) {
-    if (count >= 1000) return '${(count / 1000).toStringAsFixed(1)}K';
-    return '$count';
-  }
-
   void _goPrevious(List<SoundRecord> related, int currentIndex) {
-    if (related.length <= 1) return;
+    if (related.length <= 1) {
+      return;
+    }
     final prevIndex = (currentIndex - 1 + related.length) % related.length;
     setState(() {
       _currentId = related[prevIndex].id;
@@ -82,8 +84,8 @@ class _DetailScreenState extends State<DetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: widget.store,
+    return ListenableBuilder(
+      listenable: widget.store,
       builder: (context, _) {
         final rec = _record();
         if (rec == null) {
@@ -97,9 +99,11 @@ class _DetailScreenState extends State<DetailScreen> {
             : related
                   .indexWhere((r) => r.id == rec.id)
                   .clamp(0, related.length - 1);
-        final totalCount = related.length < 5 ? 5 : related.length;
-        final maxSec = rec.durationSeconds.toDouble();
-        if (_posSec > maxSec) _posSec = 0;
+        final totalCount = related.isEmpty ? 1 : related.length;
+        final maxSec = rec.durationSeconds > 0
+            ? rec.durationSeconds.toDouble()
+            : 1.0;
+        final sliderValue = _posSec.clamp(0.0, maxSec);
 
         return Scaffold(
           backgroundColor: const Color(0xFFF6F8FB),
@@ -107,6 +111,7 @@ class _DetailScreenState extends State<DetailScreen> {
             backgroundColor: Colors.white,
             elevation: 0,
             leading: IconButton(
+              tooltip: '뒤로 가기',
               icon: const Icon(
                 Icons.arrow_back_ios_new_rounded,
                 size: 20,
@@ -228,7 +233,7 @@ class _DetailScreenState extends State<DetailScreen> {
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
-                                      _formatLikes(rec.likes),
+                                      formatLikesCount(rec.likes),
                                       style: const TextStyle(
                                         fontSize: 12.5,
                                         fontWeight: FontWeight.w700,
@@ -263,17 +268,18 @@ class _DetailScreenState extends State<DetailScreen> {
                               ),
                               Expanded(
                                 child: Slider(
-                                  value: _posSec,
+                                  value: sliderValue,
                                   min: 0,
                                   max: maxSec,
                                   activeColor: const Color(0xFF3B82F6),
                                   inactiveColor: const Color(0xFFDBEAFE),
-                                  onChanged: (v) => setState(() => _posSec = v),
+                                  onChanged: (value) =>
+                                      setState(() => _posSec = value),
                                 ),
                               ),
                               Text(
-                                '${_formatTime(_posSec.toInt())} / '
-                                '${_formatTime(rec.durationSeconds)}',
+                                '${formatDuration(sliderValue.toInt())} / '
+                                '${formatDuration(rec.durationSeconds)}',
                                 style: const TextStyle(
                                   fontSize: 11,
                                   color: Color(0xFF6B7280),
@@ -346,16 +352,18 @@ class _DetailScreenState extends State<DetailScreen> {
                             child: OutlinedButton.icon(
                               onPressed: () {
                                 widget.store.toggleBookmark(rec.id);
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      rec.isBookmarked
-                                          ? '보관함에 저장되었습니다!'
-                                          : '보관함에서 제거되었습니다.',
+                                ScaffoldMessenger.of(context)
+                                  ..clearSnackBars()
+                                  ..showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        rec.isBookmarked
+                                            ? '보관함에 저장되었습니다!'
+                                            : '보관함에서 제거되었습니다.',
+                                      ),
+                                      duration: const Duration(seconds: 1),
                                     ),
-                                    duration: const Duration(seconds: 1),
-                                  ),
-                                );
+                                  );
                               },
                               icon: Icon(
                                 rec.isBookmarked
@@ -462,7 +470,7 @@ class _DetailScreenState extends State<DetailScreen> {
                     children: [
                       Expanded(
                         child: TextField(
-                          controller: _commentCtrl,
+                          controller: _commentController,
                           decoration: InputDecoration(
                             hintText: '댓글 남기기...',
                             isDense: true,
@@ -476,10 +484,16 @@ class _DetailScreenState extends State<DetailScreen> {
                         ),
                       ),
                       IconButton(
+                        tooltip: '댓글 등록',
                         onPressed: () {
-                          if (_commentCtrl.text.trim().isEmpty) return;
-                          widget.store.addComment(rec.id, _commentCtrl.text);
-                          _commentCtrl.clear();
+                          if (_commentController.text.trim().isEmpty) {
+                            return;
+                          }
+                          widget.store.addComment(
+                            rec.id,
+                            _commentController.text,
+                          );
+                          _commentController.clear();
                         },
                         icon: const Icon(
                           Icons.send_rounded,

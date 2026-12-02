@@ -1,20 +1,22 @@
 import 'package:flutter/material.dart';
 
-import '../main.dart';
 import '../models/soundtrap_models.dart';
 import '../widgets/record_photo.dart';
+import '../widgets/soundtrap_brand_logo.dart';
 import 'detail_screen.dart';
 
 /// Displays bookmarked [SoundRecord] items saved by the user.
 class ArchiveScreen extends StatelessWidget {
+  /// Creates an [ArchiveScreen] backed by [store].
   const ArchiveScreen({super.key, required this.store});
 
+  /// Shared application store providing bookmarked records.
   final SoundTrapStore store;
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: store,
+    return ListenableBuilder(
+      listenable: store,
       builder: (context, _) {
         final saved = store.bookmarkedRecords;
 
@@ -79,6 +81,7 @@ class ArchiveScreen extends StatelessWidget {
                                 style: const TextStyle(fontSize: 12),
                               ),
                               trailing: IconButton(
+                                tooltip: '보관함에서 제거',
                                 icon: const Icon(
                                   Icons.bookmark_remove_rounded,
                                   color: Color(0xFF2563EB),

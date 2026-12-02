@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 
-import '../main.dart';
 import '../models/soundtrap_models.dart';
+import '../utils/formatters.dart';
 import '../widgets/record_photo.dart';
+import '../widgets/soundtrap_brand_logo.dart';
 import 'add_record_screen.dart';
 import 'detail_screen.dart';
 
 /// Displays the top 5 popular music records for a selected [PlaceSpot].
 class RankingScreen extends StatefulWidget {
+  /// Creates a [RankingScreen] showing popular records for [initialPlace].
   const RankingScreen({
     super.key,
     required this.store,
@@ -15,8 +17,13 @@ class RankingScreen extends StatefulWidget {
     this.showBackButton = true,
   });
 
+  /// Shared application store containing places and records.
   final SoundTrapStore store;
+
+  /// Optional initial place; defaults to the first place in [store].
   final PlaceSpot? initialPlace;
+
+  /// Whether to render a back button in the app bar.
   final bool showBackButton;
 
   @override
@@ -24,27 +31,30 @@ class RankingScreen extends StatefulWidget {
 }
 
 class _RankingScreenState extends State<RankingScreen> {
-  late PlaceSpot _selectedPlace;
+  PlaceSpot? _selectedPlace;
 
   @override
   void initState() {
     super.initState();
-    _selectedPlace = widget.initialPlace ?? widget.store.places.first;
-  }
-
-  String _formatLikes(int count) {
-    if (count >= 1000) {
-      return '${(count / 1000).toStringAsFixed(1)}K';
-    }
-    return '$count';
+    final places = widget.store.places;
+    _selectedPlace =
+        widget.initialPlace ?? (places.isNotEmpty ? places.first : null);
   }
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: widget.store,
+    final place = _selectedPlace;
+    if (place == null) {
+      return const Scaffold(
+        backgroundColor: Color(0xFFF6F8FB),
+        body: Center(child: Text('등록된 장소가 없습니다.')),
+      );
+    }
+
+    return ListenableBuilder(
+      listenable: widget.store,
       builder: (context, _) {
-        final allForPlace = widget.store.getRecordsByPlace(_selectedPlace.id);
+        final allForPlace = widget.store.getRecordsByPlace(place.id);
         final top5 = allForPlace.take(5).toList();
         final topSong = allForPlace.isNotEmpty ? allForPlace.first : null;
 
@@ -56,6 +66,7 @@ class _RankingScreenState extends State<RankingScreen> {
             automaticallyImplyLeading: false,
             leading: widget.showBackButton
                 ? IconButton(
+                    tooltip: '뒤로 가기',
                     icon: const Icon(
                       Icons.arrow_back_ios_new_rounded,
                       size: 20,
@@ -68,6 +79,7 @@ class _RankingScreenState extends State<RankingScreen> {
             title: const SoundTrapBrandLogo(fontSize: 20),
             actions: [
               IconButton(
+                tooltip: '음악 기록 추가',
                 icon: const Icon(
                   Icons.ios_share_rounded,
                   size: 22,
@@ -79,7 +91,7 @@ class _RankingScreenState extends State<RankingScreen> {
                     MaterialPageRoute(
                       builder: (_) => AddRecordScreen(
                         store: widget.store,
-                        initialPlace: _selectedPlace,
+                        initialPlace: place,
                       ),
                     ),
                   );
@@ -132,7 +144,7 @@ class _RankingScreenState extends State<RankingScreen> {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            _selectedPlace.name,
+                            place.name,
                             style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
@@ -168,7 +180,7 @@ class _RankingScreenState extends State<RankingScreen> {
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
-                            '${_selectedPlace.name} 인기 음악 TOP 5',
+                            '${place.name} 인기 음악 TOP 5',
                             style: const TextStyle(
                               fontSize: 15.5,
                               fontWeight: FontWeight.w800,
@@ -178,7 +190,7 @@ class _RankingScreenState extends State<RankingScreen> {
                         ),
                         if (topSong != null)
                           Text(
-                            '♥ ${_formatLikes(topSong.likes)}',
+                            '♥ ${formatLikesCount(topSong.likes)}',
                             style: const TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w700,
@@ -272,7 +284,7 @@ class _RankingScreenState extends State<RankingScreen> {
                                             ),
                                             const SizedBox(width: 3),
                                             Text(
-                                              _formatLikes(rec.likes),
+                                              formatLikesCount(rec.likes),
                                               style: const TextStyle(
                                                 fontSize: 11.5,
                                                 fontWeight: FontWeight.w700,
@@ -339,7 +351,7 @@ class _RankBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (rank <= 3) {
-      final Color color = switch (rank) {
+      final color = switch (rank) {
         1 => const Color(0xFFF59E0B),
         2 => const Color(0xFF94A3B8),
         _ => const Color(0xFFD97706),

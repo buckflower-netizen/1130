@@ -4,6 +4,7 @@ import 'models/soundtrap_models.dart';
 import 'screens/archive_screen.dart';
 import 'screens/home_map_screen.dart';
 import 'screens/ranking_screen.dart';
+import 'widgets/soundtrap_brand_logo.dart';
 
 void main() {
   runApp(const MyApp());
@@ -11,6 +12,7 @@ void main() {
 
 /// Root application widget for SoundTrap.
 class MyApp extends StatefulWidget {
+  /// Creates the root [MyApp] widget.
   const MyApp({super.key});
 
   @override
@@ -18,10 +20,10 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> {
-  late final SoundTrapStore _store = _seed();
+  final SoundTrapStore _store = _createSeedStore();
   int _tabIndex = 0;
 
-  SoundTrapStore _seed() {
+  static SoundTrapStore _createSeedStore() {
     const places = [
       PlaceSpot(
         id: 'hangang',
@@ -69,11 +71,13 @@ class _MyAppState extends State<MyApp> {
         artist: '아이유 (IU)',
         memo: '한강공원에서 들으니 더 좋은 노래예요!\n노을과 함께하는 밤편지 💙',
         author: '노을산책',
-        imageUrl: 'https://images.unsplash.com/photo-1517154421773-0529f29ea451?auto=format&fit=crop&w=900&q=80',
+        imageUrl:
+            'https://images.unsplash.com/photo-1517154421773-0529f29ea451'
+            '?auto=format&fit=crop&w=900&q=80',
         colorValue: 0xFF3B82F6,
         likes: 24700,
-        isBookmarked: true,
         durationSeconds: 253,
+        isBookmarked: true,
         comments: [],
       ),
       SoundRecord(
@@ -84,7 +88,9 @@ class _MyAppState extends State<MyApp> {
         artist: '버스커버스커',
         memo: '봄바람 불 때 한강에서 빠질 수 없는 곡 🌸',
         author: '여의도산책러',
-        imageUrl: 'https://images.unsplash.com/photo-1522383225653-ed111181a951?auto=format&fit=crop&w=600&q=80',
+        imageUrl:
+            'https://images.unsplash.com/photo-1522383225653-ed111181a951'
+            '?auto=format&fit=crop&w=600&q=80',
         colorValue: 0xFFF472B6,
         likes: 18900,
         durationSeconds: 262,
@@ -97,7 +103,9 @@ class _MyAppState extends State<MyApp> {
         artist: '아이유',
         memo: '강변 야경 보며 듣는 명곡 🌙',
         author: '야경러버',
-        imageUrl: 'https://images.unsplash.com/photo-1538485399081-7191377e8241?auto=format&fit=crop&w=600&q=80',
+        imageUrl:
+            'https://images.unsplash.com/photo-1538485399081-7191377e8241'
+            '?auto=format&fit=crop&w=600&q=80',
         colorValue: 0xFF2563EB,
         likes: 16200,
         durationSeconds: 245,
@@ -110,7 +118,9 @@ class _MyAppState extends State<MyApp> {
         artist: 'god',
         memo: '주말 피크닉 분위기 UP!',
         author: '피크닉',
-        imageUrl: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=80',
+        imageUrl:
+            'https://images.unsplash.com/photo-1507525428034-b723cf961d3e'
+            '?auto=format&fit=crop&w=600&q=80',
         colorValue: 0xFF0EA5E9,
         likes: 14800,
         durationSeconds: 215,
@@ -123,7 +133,9 @@ class _MyAppState extends State<MyApp> {
         artist: '멜로망스',
         memo: '선선한 저녁 바람과 찰떡이에요.',
         author: '한강러',
-        imageUrl: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=600&q=80',
+        imageUrl:
+            'https://images.unsplash.com/photo-1506744038136-46273834b3fb'
+            '?auto=format&fit=crop&w=600&q=80',
         colorValue: 0xFF6366F1,
         likes: 13900,
         durationSeconds: 230,
@@ -237,8 +249,8 @@ class _MyPageTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: store,
+    return ListenableBuilder(
+      listenable: store,
       builder: (context, _) {
         final likedCount = store.records.where((r) => r.isLiked).length;
         final savedCount = store.bookmarkedRecords.length;
@@ -321,49 +333,6 @@ class _StatItem extends StatelessWidget {
         Text(
           label,
           style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
-        ),
-      ],
-    );
-  }
-}
-
-/// Brand wordmark widget displayed in app headers.
-class SoundTrapBrandLogo extends StatelessWidget {
-  const SoundTrapBrandLogo({super.key, this.fontSize = 22});
-
-  final double fontSize;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: fontSize + 4,
-          height: fontSize + 4,
-          decoration: const BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF4F8EF7), Color(0xFF2563EB)],
-            ),
-          ),
-          child: Icon(
-            Icons.music_note_rounded,
-            color: Colors.white,
-            size: fontSize * 0.65,
-          ),
-        ),
-        const SizedBox(width: 6),
-        Text(
-          'SoundTrap',
-          style: TextStyle(
-            fontSize: fontSize,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.5,
-            color: const Color(0xFF2563EB),
-          ),
         ),
       ],
     );

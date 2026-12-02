@@ -1,20 +1,24 @@
 import 'package:flutter/material.dart';
 
-import '../main.dart';
 import '../models/soundtrap_models.dart';
 import '../widgets/record_photo.dart';
+import '../widgets/soundtrap_brand_logo.dart';
 import 'add_record_screen.dart';
 import 'ranking_screen.dart';
 
 /// Main map screen displaying place pins, search, and quick record creation.
 class HomeMapScreen extends StatefulWidget {
+  /// Creates a [HomeMapScreen] backed by [store].
   const HomeMapScreen({
     super.key,
     required this.store,
     required this.onOpenArchiveTab,
   });
 
+  /// Shared application store containing places and records.
   final SoundTrapStore store;
+
+  /// Callback invoked when the user triggers the archive shortcut button.
   final VoidCallback onOpenArchiveTab;
 
   @override
@@ -22,8 +26,8 @@ class HomeMapScreen extends StatefulWidget {
 }
 
 class _HomeMapScreenState extends State<HomeMapScreen> {
-  final TextEditingController _searchCtrl = TextEditingController();
-  final TextEditingController _quickNoteCtrl = TextEditingController();
+  final _searchController = TextEditingController();
+  final _quickNoteController = TextEditingController();
   String _query = '';
   PlaceSpot? _selectedPlace;
 
@@ -37,9 +41,17 @@ class _HomeMapScreenState extends State<HomeMapScreen> {
 
   @override
   void dispose() {
-    _searchCtrl.dispose();
-    _quickNoteCtrl.dispose();
+    _searchController.dispose();
+    _quickNoteController.dispose();
     super.dispose();
+  }
+
+  bool _matchesPlace(PlaceSpot place, String normalizedQuery) {
+    if (normalizedQuery.isEmpty) {
+      return true;
+    }
+    return place.name.toLowerCase().contains(normalizedQuery) ||
+        place.address.toLowerCase().contains(normalizedQuery);
   }
 
   void _selectDefaultPlace() {
@@ -50,16 +62,17 @@ class _HomeMapScreenState extends State<HomeMapScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final trimmedQuery = _query.trim().toLowerCase();
-    final spots = widget.store.places.where((p) {
-      if (trimmedQuery.isEmpty) return true;
-      return p.name.toLowerCase().contains(trimmedQuery) ||
-          p.address.toLowerCase().contains(trimmedQuery);
-    }).toList();
+    final normalizedQuery = _query.trim().toLowerCase();
+    final spots = widget.store.places
+        .where((place) => _matchesPlace(place, normalizedQuery))
+        .toList();
 
-    final currentPlace =
-        _selectedPlace ??
-        (widget.store.places.isNotEmpty ? widget.store.places.first : null);
+    final selected = _selectedPlace;
+    final currentPlace = spots.isEmpty
+        ? null
+        : (selected != null && spots.contains(selected)
+              ? selected
+              : spots.first);
 
     return SafeArea(
       child: Column(
@@ -74,6 +87,7 @@ class _HomeMapScreenState extends State<HomeMapScreen> {
                     const SoundTrapBrandLogo(fontSize: 22),
                     const Spacer(),
                     IconButton(
+                      tooltip: '보관함 열기',
                       onPressed: widget.onOpenArchiveTab,
                       icon: const Icon(
                         Icons.notifications_none_rounded,
@@ -97,15 +111,15 @@ class _HomeMapScreenState extends State<HomeMapScreen> {
                     ],
                   ),
                   child: TextField(
-                    controller: _searchCtrl,
+                    controller: _searchController,
                     onChanged: (value) {
                       setState(() {
                         _query = value;
-                        final trimmed = value.trim();
+                        final normalized = value.trim().toLowerCase();
                         final matches = widget.store.places.where(
-                          (p) => p.name.contains(trimmed),
+                          (place) => _matchesPlace(place, normalized),
                         );
-                        if (trimmed.isNotEmpty && matches.isNotEmpty) {
+                        if (normalized.isNotEmpty && matches.isNotEmpty) {
                           _selectedPlace = matches.first;
                         }
                       });
@@ -148,7 +162,7 @@ class _HomeMapScreenState extends State<HomeMapScreen> {
                               size: Size(w, h),
                               painter: _MockupMapPainter(),
                             ),
-                            // Center user location glow
+                            // Center user location glow.
                             Positioned(
                               left: w * 0.48 - 54,
                               top: h * 0.44 - 54,
@@ -192,7 +206,7 @@ class _HomeMapScreenState extends State<HomeMapScreen> {
                               ),
                             ),
                             ...spots.map((place) {
-                              final selected = currentPlace?.id == place.id;
+                              final isSelected = currentPlace?.id == place.id;
                               return Positioned(
                                 left: place.mapX * w - 18,
                                 top: place.mapY * h - 18,
@@ -204,7 +218,7 @@ class _HomeMapScreenState extends State<HomeMapScreen> {
                                     height: 36,
                                     decoration: BoxDecoration(
                                       shape: BoxShape.circle,
-                                      color: selected
+                                      color: isSelected
                                           ? const Color(0xFF2563EB)
                                           : const Color(0xFF4F8EF7),
                                       border: Border.all(
@@ -240,18 +254,23 @@ class _HomeMapScreenState extends State<HomeMapScreen> {
                     left: 60,
                     right: 60,
                     top: 52,
-                    child: _PlaceFloatingCard(
-                      place: currentPlace,
-                      store: widget.store,
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => RankingScreen(
-                              store: widget.store,
-                              initialPlace: currentPlace,
-                            ),
-                          ),
+                    child: ListenableBuilder(
+                      listenable: widget.store,
+                      builder: (context, _) {
+                        return _PlaceFloatingCard(
+                          place: currentPlace,
+                          store: widget.store,
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => RankingScreen(
+                                  store: widget.store,
+                                  initialPlace: currentPlace,
+                                ),
+                              ),
+                            );
+                          },
                         );
                       },
                     ),
@@ -260,6 +279,7 @@ class _HomeMapScreenState extends State<HomeMapScreen> {
                   left: 14,
                   bottom: 118,
                   child: _CircleControl(
+                    tooltip: '기본 장소로 이동',
                     icon: Icons.near_me_outlined,
                     onTap: _selectDefaultPlace,
                   ),
@@ -268,6 +288,7 @@ class _HomeMapScreenState extends State<HomeMapScreen> {
                   right: 14,
                   bottom: 118,
                   child: _CircleControl(
+                    tooltip: '내 위치 기준 초기화',
                     icon: Icons.my_location_rounded,
                     onTap: _selectDefaultPlace,
                   ),
@@ -327,8 +348,13 @@ class _HomeMapScreenState extends State<HomeMapScreen> {
                           border: Border.all(color: const Color(0xFFCBD5E1)),
                         ),
                         child: TextField(
-                          controller: _quickNoteCtrl,
+                          controller: _quickNoteController,
                           decoration: const InputDecoration(
+                            hintText: '빠른 메모를 남겨보세요',
+                            hintStyle: TextStyle(
+                              color: Color(0xFF9CA3AF),
+                              fontSize: 13,
+                            ),
                             border: InputBorder.none,
                             isDense: true,
                           ),
@@ -465,24 +491,32 @@ class _CardPointerPainter extends CustomPainter {
 }
 
 class _CircleControl extends StatelessWidget {
-  const _CircleControl({required this.icon, required this.onTap});
+  const _CircleControl({
+    required this.tooltip,
+    required this.icon,
+    required this.onTap,
+  });
 
+  final String tooltip;
   final IconData icon;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      shape: const CircleBorder(),
-      elevation: 3,
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onTap,
-        child: SizedBox(
-          width: 40,
-          height: 40,
-          child: Icon(icon, color: const Color(0xFF2563EB), size: 20),
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.white,
+        shape: const CircleBorder(),
+        elevation: 3,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: 40,
+            height: 40,
+            child: Icon(icon, color: const Color(0xFF2563EB), size: 20),
+          ),
         ),
       ),
     );

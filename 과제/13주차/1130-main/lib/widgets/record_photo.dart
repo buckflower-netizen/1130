@@ -4,6 +4,7 @@ import '../models/soundtrap_models.dart';
 
 /// Displays a [SoundRecord]'s photo with a color-themed fallback.
 class RecordPhotoView extends StatelessWidget {
+  /// Creates a [RecordPhotoView] constrained to [width] and [height].
   const RecordPhotoView({
     super.key,
     required this.record,
@@ -12,9 +13,16 @@ class RecordPhotoView extends StatelessWidget {
     this.borderRadius = BorderRadius.zero,
   });
 
+  /// The record whose artwork is displayed.
   final SoundRecord record;
+
+  /// Target width of the photo container.
   final double width;
+
+  /// Target height of the photo container.
   final double height;
+
+  /// Corner rounding applied to the photo container.
   final BorderRadius borderRadius;
 
   @override
@@ -31,6 +39,12 @@ class RecordPhotoView extends StatelessWidget {
             : Image.network(
                 record.imageUrl,
                 fit: BoxFit.cover,
+                loadingBuilder: (context, child, loadingProgress) {
+                  if (loadingProgress == null) {
+                    return child;
+                  }
+                  return _FallbackArtwork(baseColor: baseColor);
+                },
                 errorBuilder: (_, _, _) =>
                     _FallbackArtwork(baseColor: baseColor),
               ),
