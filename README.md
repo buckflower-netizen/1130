@@ -1,5 +1,6 @@
 # week13_app
-
+학번: 2022134032
+이름: 천유빈
 A new Flutter project.
 
 ## Getting Started
